@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 418" width="940" height="418">
+<title>Поиск гостей в номере 101</title>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 0 8Z" fill="#4149b7"/></marker></defs>
+<rect width="940" height="418" fill="#f3f5fc" rx="14"/>
+<g font-family="Arial, sans-serif" font-size="19" text-anchor="middle" fill="#192344">
+<rect x="25" y="20" width="190" height="48" rx="8" fill="#243568"/><text x="120" y="51" fill="white">Vue.js и Axios</text><path d="M120 68V393" stroke="#97a5c3" stroke-width="2" stroke-dasharray="5 5"/>
+<rect x="375" y="20" width="280" height="48" rx="8" fill="#243568"/><text x="515" y="51" fill="white">Django REST Framework</text><path d="M515 68V393" stroke="#97a5c3" stroke-width="2" stroke-dasharray="5 5"/>
+<rect x="735" y="20" width="190" height="48" rx="8" fill="#243568"/><text x="830" y="51" fill="white">SQLite</text><path d="M830 68V393" stroke="#97a5c3" stroke-width="2" stroke-dasharray="5 5"/>
+<path d="M120 169H515" stroke-width="2.5" stroke="#4149b7" marker-end="url(#arrow)"/><text x="317.5" y="106">GET /api/rooms/1/guests/</text><text x="317.5" y="131">date_from=2026-12-10</text><text x="317.5" y="156">date_to=2026-12-24</text>
+<path d="M515 224H830" stroke-width="2.5" stroke="#4149b7" marker-end="url(#arrow)"/><text x="672.5" y="211">Поиск по номеру и датам</text>
+<path d="M830 287H515" stroke-width="2.5" stroke="#4149b7" marker-end="url(#arrow)"/><text x="672.5" y="274">Гости и сроки проживания</text>
+<path d="M515 367H120" stroke-width="2.5" stroke="#4149b7" marker-end="url(#arrow)"/><text x="317.5" y="329">200 OK</text><text x="317.5" y="354">Список гостей в формате JSON</text></g></svg>
