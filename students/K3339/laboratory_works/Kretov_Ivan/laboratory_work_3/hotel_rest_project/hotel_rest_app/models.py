@@ -1,3 +1,6 @@
+from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
+from django.utils import timezone
 from django.db import models, transaction
 
 # Create your models here.
@@ -28,7 +31,10 @@ class Room(models.Model):
 
 
 class Guest(models.Model):
-    passport    = models.CharField(max_length=10)
+    passport = models.CharField(
+        max_length=10,
+        validators=[RegexValidator(r"\A[0-9]{10}\Z")],
+    )
     first_name  = models.CharField(max_length=18)
     middle_name = models.CharField(max_length=18)
     last_name   = models.CharField(max_length=18)
@@ -45,20 +51,50 @@ class Stay(models.Model):
     check_in_date  = models.DateField()
     check_out_date = models.DateField()
 
+    def clean(self):
+        if not self.check_in_date or not self.check_out_date:
+            return
+
+        if self.check_out_date <= self.check_in_date:
+            if self.pk and self.check_out_date == self.check_in_date == timezone.localdate():
+                if Stay.objects.filter(pk=self.pk, check_in_date=self.check_in_date,
+                                       room_id=self.room_id_id, guest_id=self.guest_id_id).exists():
+                    return
+            raise ValidationError("Дата выезда должна быть позже даты заезда")
+
+        stays = Stay.objects.filter(
+            room_id=self.room_id_id,
+            check_in_date__lt=self.check_out_date,
+            check_out_date__gt=self.check_in_date,
+        ).filter(check_out_date__gt=models.F("check_in_date")).exclude(pk=self.pk)
+        if stays.exists():
+            raise ValidationError("Номер занят в выбранные даты")
+
     @transaction.atomic
     def save(self, *args, **kwargs):
-        is_new = self._state.adding
-        if self.room_id:
+        self.clean()
+        previous = None
+        if not self._state.adding:
+            previous = Stay.objects.get(pk=self.pk)
+        if not previous or previous.room_id_id != self.room_id_id:
             self.charge_per_day = self.room_id.type_id.price_per_day
         super().save(*args, **kwargs)
 
-        if is_new:
-            nights = (self.check_out_date - self.check_in_date).days
-            Charge.objects.create(
-                stay_id=self,
-                charge_date=self.check_in_date,
-                amount=self.charge_per_day * nights,
-            )
+        nights = (self.check_out_date - self.check_in_date).days
+        amount = self.charge_per_day * nights
+        if not previous:
+            Charge.objects.create(stay_id=self, charge_date=self.check_in_date, amount=amount)
+            return
+
+        old_nights = (previous.check_out_date - previous.check_in_date).days
+        charge = self.charge_set.filter(
+            charge_date=previous.check_in_date,
+            amount=previous.charge_per_day * old_nights,
+        ).order_by("id").first()
+        if charge:
+            charge.charge_date = self.check_in_date
+            charge.amount = amount
+            charge.save()
 
 
 class Charge(models.Model):
@@ -72,7 +108,7 @@ class Employee(models.Model):
     middle_name = models.CharField(max_length=18)
     last_name   = models.CharField(max_length=18)
     hire_date   = models.DateField()
-    fire_date   = models.DateField(null=True)
+    fire_date   = models.DateField(null=True, blank=True)
     status      = models.CharField(max_length=18)
 
     def __str__(self):

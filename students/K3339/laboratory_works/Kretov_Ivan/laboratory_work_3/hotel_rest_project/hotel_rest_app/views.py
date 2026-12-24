@@ -1,7 +1,7 @@
 import calendar
 from datetime import date
 from decimal import Decimal
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, F, Prefetch, Q, Sum
 from django.utils import timezone
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
@@ -155,20 +155,23 @@ class CleaningLogEditView(generics.RetrieveUpdateDestroyAPIView):
 
 
 class GuestFindByRoomDateView(generics.ListAPIView):
-    serializer_class = GuestSerializer
+    serializer_class = GuestSearchSerializer
 
     def get_queryset(self):
         room_id   = self.kwargs["id"]
         date_from = self.request.query_params.get("date_from")
         date_to   = self.request.query_params.get("date_to")
 
-        queryset = Guest.objects.filter(
-            stay__room_id=room_id,
-            stay__check_in_date__lte=date_to,
-            stay__check_out_date__gte=date_from,
-        ).distinct()
+        stays = Stay.objects.filter(
+            room_id=room_id,
+            check_in_date__lt=F("check_out_date"),
+            check_in_date__lte=date_to,
+            check_out_date__gt=date_from,
+        ).order_by("check_in_date")
 
-        return queryset
+        return Guest.objects.filter(pk__in=stays.values("guest_id")).prefetch_related(
+            Prefetch("stay_set", queryset=stays, to_attr="stays")
+        )
 
 
 class GuestCountByCityView(generics.ListAPIView):
@@ -187,7 +190,7 @@ class EmployeeWhoCleanedView(generics.ListAPIView):
         room = Stay.objects.get(
             guest_id=guest_id,
             check_in_date__lte=date,
-            check_out_date__gte=date,
+            check_out_date__gt=date,
         ).room_id
 
         return Employee.objects.filter(cleaninglog__room_id=room, cleaninglog__cleaning_date=date)
@@ -199,7 +202,7 @@ class FreeRoomsCountView(APIView):
 
         busy_rooms = Stay.objects.filter(
             check_in_date__lte=today,
-            check_out_date__gte=today,
+            check_out_date__gt=today,
         ).values("room_id")
 
         count = Room.objects.exclude(id__in=busy_rooms).count()
@@ -214,17 +217,17 @@ class SameDatesGuestsView(generics.ListAPIView):
         date_from = self.request.query_params.get("date_from")
         date_to = self.request.query_params.get("date_to")
 
-        target_stays = Stay.objects.filter(
+        target_stays = Stay.objects.filter(check_out_date__gt=F("check_in_date")).filter(
             guest_id=guest_id,
             check_in_date__lte=date_to,
-            check_out_date__gte=date_from,
+            check_out_date__gt=date_from,
         )
 
         overlap_q = Q()
         for stay in target_stays:
             overlap_q |= Q(
-                check_in_date__lte=stay.check_out_date,
-                check_out_date__gte=stay.check_in_date,
+                check_in_date__lt=stay.check_out_date,
+                check_out_date__gt=stay.check_in_date,
             )
 
         if not overlap_q:
@@ -232,7 +235,7 @@ class SameDatesGuestsView(generics.ListAPIView):
 
         return (
             Stay.objects
-            .filter(overlap_q)
+            .filter(overlap_q, check_in_date__lt=F("check_out_date"))
             .exclude(guest_id=guest_id)
             .distinct()
         )
@@ -251,8 +254,9 @@ class HotelQuarterReportView(APIView):
         clients_per_room = (
             Stay.objects
             .filter(
+                check_in_date__lt=F("check_out_date"),
                 check_in_date__lte=date_to,
-                check_out_date__gte=date_from,
+                check_out_date__gt=date_from,
             )
             .values("room_id")
             .annotate(clients=Count("guest_id"))

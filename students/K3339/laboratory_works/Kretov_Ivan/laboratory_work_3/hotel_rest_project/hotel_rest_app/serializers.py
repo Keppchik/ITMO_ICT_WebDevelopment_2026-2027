@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from rest_framework import serializers
 from .models import *
 
@@ -6,6 +7,17 @@ class GuestSerializer(serializers.ModelSerializer):
     class Meta:
         model = Guest
         fields = "__all__"
+        extra_kwargs = {"passport": {"trim_whitespace": False}}
+
+
+class StayDatesSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Stay
+        fields = ("id", "check_in_date", "check_out_date")
+
+
+class GuestSearchSerializer(GuestSerializer):
+    stays = StayDatesSerializer(many=True, read_only=True)
 
 
 class EmployeeSerializer(serializers.ModelSerializer):
@@ -41,6 +53,12 @@ class RoomFullSerializer(serializers.ModelSerializer):
 
 
 class StaySerializer(serializers.ModelSerializer):
+    def save(self, **kwargs):
+        try:
+            return super().save(**kwargs)
+        except ValidationError as error:
+            raise serializers.ValidationError(error.messages) from error
+
     class Meta:
         model = Stay
         fields = "__all__"

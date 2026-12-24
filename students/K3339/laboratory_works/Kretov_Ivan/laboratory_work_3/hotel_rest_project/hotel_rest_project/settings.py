@@ -85,6 +85,7 @@ WSGI_APPLICATION = "hotel_rest_project.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
+        "OPTIONS": {"transaction_mode": "IMMEDIATE"},
         "NAME": BASE_DIR / "db.sqlite3",
     }
 }
